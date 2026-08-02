@@ -1,13 +1,14 @@
 """
-LoadExternalNoise - 外部で生成された初期ノイズテンソル(safetensors)を
-そのまま読み込んでSamplerCustomAdvancedの"noise"入力として使うための
-汎用ComfyUIカスタムノード。
+LoadExternalNoise - A general-purpose ComfyUI custom node that loads an
+externally generated initial noise tensor (safetensors) as-is and uses it
+as the "noise" input for SamplerCustomAdvanced.
 
-他の環境(別のtorchデバイス上のtorch.Generatorや、別のRNG実装)で生成した
-初期ノイズをそのまま使いたい場合、そのノイズをsafetensorsファイル
-(キー"noise"に(batch, channels, frames, latent_h, latent_w)形状の
-float32テンソルを格納したもの)として書き出しておけば、このノードで
-読み込んでNOISE型としてSamplerCustomAdvancedへ渡せる。
+If you want to use initial noise generated in another environment
+(e.g. a torch.Generator on a different torch device, or a different RNG
+implementation) as-is, write that noise out as a safetensors file
+(storing a float32 tensor of shape (batch, channels, frames, latent_h,
+latent_w) under the key "noise"). This node loads it and passes it to
+SamplerCustomAdvanced as a NOISE type.
 """
 import os
 
@@ -19,20 +20,20 @@ from safetensors.torch import load_file
 class Noise_LoadExternal:
     def __init__(self, file_path, seed=0):
         self.file_path = file_path
-        self.seed = seed  # NOISE型の契約(SamplerCustomAdvancedがnoise.seedを参照する)を満たすため。参考表示用。
+        self.seed = seed  # To satisfy the NOISE type contract (SamplerCustomAdvanced references noise.seed). For display purposes only.
 
     def generate_noise(self, input_latent):
         latent_image = input_latent["samples"]
 
         sd = load_file(self.file_path)
         if "noise" not in sd:
-            raise ValueError(f"'{self.file_path}' に 'noise' キーが見つかりません。")
+            raise ValueError(f"Key 'noise' not found in '{self.file_path}'.")
         noise = sd["noise"]
 
         if tuple(noise.shape) != tuple(latent_image.shape):
             raise ValueError(
-                f"読み込んだノイズの形状 {tuple(noise.shape)} が latent_image の形状 {tuple(latent_image.shape)} と一致しません。"
-                f" ノイズファイルの生成条件(width/height/channels等)がlatent_imageと一致しているか確認してください。"
+                f"The loaded noise shape {tuple(noise.shape)} does not match the latent_image shape {tuple(latent_image.shape)}."
+                f" Check that the noise file's generation conditions (width/height/channels, etc.) match latent_image."
             )
 
         return noise.to(dtype=latent_image.dtype, device="cpu")
@@ -59,7 +60,7 @@ class LoadExternalNoise:
     RETURN_TYPES = ("NOISE",)
     FUNCTION = "get_noise"
     CATEGORY = "noise"
-    DESCRIPTION = "外部で生成した初期ノイズ(safetensors)を読み込み、RandomNoiseの代わりにSamplerCustomAdvancedへ渡す。微修正を加えたい場合はNoiseVariationノードを後段に繋ぐ。"
+    DESCRIPTION = "Loads externally generated initial noise (safetensors) and passes it to SamplerCustomAdvanced in place of RandomNoise. Connect a NoiseVariation node afterward if you want to apply a slight perturbation."
 
     def get_noise(self, file_path):
         resolved_path = os.path.join(
