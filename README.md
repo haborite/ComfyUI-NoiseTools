@@ -1,4 +1,4 @@
-# custom_nodes/
+# NoiseTools
 
 このディレクトリの中身をそのまま `ComfyUI/custom_nodes/` にコピーする。
 
